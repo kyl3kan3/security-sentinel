@@ -13,7 +13,7 @@ class StopMonitor(BaseException):
 
 class PortMonitorTests(unittest.TestCase):
     def test_monitor_detects_external_port_and_ignores_loopback(self):
-        tree = ast.parse(SOURCE.read_text())  # Regression: indentation prevented startup.
+        tree = ast.parse(SOURCE.read_text(encoding="utf-8"))  # Regression: indentation prevented startup.
         function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "monitor_ports")
         calls = 0
         alerts = []
