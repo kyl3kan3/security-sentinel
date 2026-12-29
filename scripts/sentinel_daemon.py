@@ -5,11 +5,9 @@ Monitors a Linux server for security threats and sends Telegram alerts.
 """
 
 import os
-import sys
 import time
 import json
 import socket
-import hashlib
 import logging
 import subprocess
 import threading
@@ -76,8 +74,6 @@ HOSTNAME        = socket.gethostname()
 POLL_PROCESS    = 10
 POLL_PORTS      = 15
 POLL_NETWORK    = 30
-POLL_FILES      = 5   # inotify-backed, low overhead
-POLL_AUTH       = 10
 POLL_DOCKER     = 20
 POLL_RESOURCES  = 60
 
@@ -99,17 +95,10 @@ KNOWN_BAD = [
     "nc -e", "bash -i", "python -c.*socket", "perl.*socket",
 ]
 
-# Known-good root processes to ignore (common system tools)
-KNOWN_GOOD_ROOT = ["docker", "containerd", "systemd", "cron", "rsyslog"]
-
 # Sensitive dirs to watch for changes
 # Watch only critical directories for security
 # Exclude noisy directories (CUPS, NetworkManager, etc)
 WATCH_DIRS = ["/root", "/var/spool/cron", "/usr/local/bin", "/usr/local/sbin", "/home/kyl3kan3/.openclaw"]
-
-# Exclude patterns (benign changes to skip)
-WATCH_EXCLUDE = ["cups", "NetworkManager", "ssl", "certificates", ".cache", 
-                 "sessions.json", ".jsonl", ".tmp", ".swp"]
 
 # ── Logging ───────────────────────────────────────────────────────────────────
 logging.basicConfig(
@@ -489,9 +478,6 @@ SENSITIVE_FILES = [
 
 ALERTED_SECRETS = set()  # Track alerted secrets checks
 
-# Track state for daily scan
-DAILY_SCAN_DONE = False
-
 def run_daily_scan():
     """Daily security scan - checks for common issues."""
     log.info("Running daily security scan...")
@@ -589,8 +575,6 @@ def run_daily_scan():
 
 def monitor_secrets():
     """Check for exposed sensitive files (wrong permissions, new files, etc)."""
-    global DAILY_SCAN_DONE
-    
     while True:
         time.sleep(SECRETS_SCAN_INTERVAL)
         try:
@@ -692,9 +676,7 @@ def main():
         if scan_counter >= (DAILY_SCAN_INTERVAL / 3600):
             run_daily_scan()
             scan_counter = 0
-            
-        # Heartbeat ping suppressed — only alert on issues
-        log.info("Heartbeat — all systems monitored (silent)")
+
         save_state(state)  # Persist known PIDs/ports
 
 
